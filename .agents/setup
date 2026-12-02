@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+TIMEFORMAT='Step completed in %3R seconds'
+
+echo 'Checking PHP, Composer, and required extensions...'
+time {
+    packages=(php-cli php-curl php-mbstring php-xml php-zip php-sqlite3 composer)
+    missing=()
+
+    for package in "${packages[@]}"; do
+        if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -qx 'install ok installed'; then
+            missing+=("$package")
+        fi
+    done
+
+    if ((${#missing[@]})); then
+        sudo apt-get update -qq
+        sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
+    fi
+}
+
+echo 'Installing PHP dependencies...'
+time composer install --prefer-dist --no-interaction --no-progress
+
+echo 'Installing icon source dependencies...'
+time npm install --no-audit --no-fund
